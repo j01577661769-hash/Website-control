@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>কন্ট্রোল প্যানেল</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: sans-serif;
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .header h1 {
+      font-size: 20px;
+    }
+
+    .btn {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-refresh {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-clear {
+      background-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .card {
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .card img {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background-color: #000000;
+    }
+
+    .info {
+      flex: 1;
+      min-width: 220px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .info a {
+      color: #60a5fa;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .empty {
+      background-color: #1e293b;
+      border: 1px dashed #475569;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>অডিয়েন্স কন্ট্রোল প্যানেল</h1>
+    <div>
+      <button class="btn btn-refresh" onclick="loadLogs()">রিফ্রেশ করুন</button>
+      <button class="btn btn-clear" onclick="clearLogs()">সব মুছুন</button>
+    </div>
+  </div>
+
+  <div id="logsContainer" class="list">
+    <div class="empty">তথ্য লোড হচ্ছে...</div>
+  </div>
+
+  <script>
+    // প্রজেক্ট website-information-f4b4e-এর Realtime Database URL
+    const FIREBASE_DB_URL = "https://website-information-f4b4e-default-rtdb.firebaseio.com";
+
+    const logsContainer = document.getElementById("logsContainer");
+
+    async function loadLogs() {
+      const cleanUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
+
+      try {
+        const res = await fetch(`${cleanUrl}/audience_logs.json`);
+        const data = await res.json();
+
+        if (!data) {
+          logsContainer.innerHTML = `<div class="empty">এখনো কোনো ভিজিটরের তথ্য আসেনি।</div>`;
+          return;
+        }
+
+        const entries = Object.entries(data).reverse();
+        logsContainer.innerHTML = entries.map(([id, item]) => {
+          const imgHtml = item.photo_base64
+            ? `<img src="${item.photo_base64}" alt="Visitor Photo">`
+            : `<img src="" alt="No Photo">`;
+
+          const mapHtml = item.maps_link
+            ? `<a href="${item.maps_link}" target="_blank" rel="noopener noreferrer">ম্যাপে দেখুন</a>`
+            : "নেই";
+
+          return `
+            <div class="card">
+              ${imgHtml}
+              <div class="info">
+                <div><strong>পাসওয়ার্ড/ইনপুট:</strong> ${escapeHtml(item.password_input || "-")}</div>
+                <div><strong>ভিডিও:</strong> ${escapeHtml(item.video_name || "-")}</div>
+                <div><strong>লোকেশন:</strong> ${item.latitude ?? "-"}, ${item.longitude ?? "-"} (${mapHtml})</div>
+                <div><strong>সময়:</strong> ${escapeHtml(item.time || "-")}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        logsContainer.innerHTML = `<div class="empty">তথ্য আনতে সমস্যা হয়েছে। Realtime Database তৈরি করা আছে কি না এবং Rules ঠিক আছে কি না চেক করুন।</div>`;
+      }
+    }
+
+    async function clearLogs() {
+      const cleanUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
+      await fetch(`${cleanUrl}/audience_logs.json`, { method: "DELETE" });
+      loadLogs();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    loadLogs();
+    setInterval(loadLogs, 5000);
+  </script>
+
+</body>
+</html>
